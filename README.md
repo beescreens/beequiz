@@ -1,9 +1,7 @@
 # BeeQuiz
 
 BeeQuiz est un prototype pédagogique composé de cinq écrans frontend : accueil,
-connexion, création d'un quiz, import d'un quiz et accès à une session. Pour
-l'instant, ces écrans sont des maquettes : les formulaires et les actions ne
-communiquent avec aucun backend.
+connexion, création d'un quiz, import d'un quiz et accès à une session.
 
 ## Technologies
 
@@ -26,12 +24,6 @@ Pour afficher `/quizz/create`, le parcours est le suivant :
    Vite.
 4. Inertia charge `resources/js/pages/quizz/Create.vue`.
 5. `resources/js/app.ts` applique `PublicLayout.vue` autour de la page.
-
-Les liens Inertia permettent ensuite de passer d'un écran à l'autre sans
-recharger toute la page. Laravel sert les écrans, mais aucune logique métier
-n'est encore implémentée.
-
-## Où modifier quoi ?
 
 | Emplacement                                   | Rôle                                                                 |
 | --------------------------------------------- | -------------------------------------------------------------------- |
