@@ -1,27 +1,24 @@
 {
-	"name": "beeQuiz Development Container",
-	"dockerComposeFile": "docker-compose.yml",
-	"service": "devcontainer",
-	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
-	// "features": {
-	// 	"ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
-	// }
-	"customizations": {
-		"vscode": {
-			"extensions": [
-				"bradlc.vscode-tailwindcss",
-				"dbaeumer.vscode-eslint",
-				"esbenp.prettier-vscode",
-				"GitHub.copilot",
-				"jebbs.plantuml",
-				"ms-azuretools.vscode-docker",
-				"ms-vsliveshare.vsliveshare",
-				"streetsidesoftware.code-spell-checker",
-				"streetsidesoftware.code-spell-checker-french",
-				"svelte.svelte-vscode"
-			]
-		}
-	},
-	// Execute the post-create.sh script once the container is created
-	"postCreateCommand": "./.devcontainer/post-create.sh"
+  "name": "BeeQuiz® Development Container",
+  "image": "mcr.microsoft.com/devcontainers/php:8.5-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/node:2": { "version": "lts" }
+  },
+  // Fedora/SELinux : permet au conteneur de lire le bind mount
+  "runArgs": ["--security-opt", "label=disable"],
+  // Supprime l'avertissement Xdebug (à retirer pour déboguer)
+  "remoteEnv": { "XDEBUG_MODE": "off" },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "bmewburn.vscode-intelephense-client",
+        "laravel.vscode-laravel",
+        "open-southeners.laravel-pint",
+        "esbenp.prettier-vscode",
+        "Vue.volar"
+      ]
+    }
+  },
+  "forwardPorts": [8000, 5173],
+  "postCreateCommand": "bash .devcontainer/post-create.sh"
 }
