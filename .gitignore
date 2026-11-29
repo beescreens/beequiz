@@ -1,29 +1,41 @@
-## Linux
-
-# Temporary files
-*~
-
-## macOS
-
-# Files created by macOS Finder
+/.phpunit.cache
+/bootstrap/ssr
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+/storage/*
+/vendor
 .DS_Store
-
-## Node
-
-# Dependency directories
-node_modules/
-
-## Svelte / SvelteKit
-/.svelte-kit
-/build
-/package
-vite.config.js.timestamp-*
-vite.config.ts.timestamp-*
-
-## Windows
-
-# Windows thumbnail cache files
-Thumbs.db
-
-# Folder config file
-[Dd]esktop.ini
+.env
+.env.backup
+.env.production
+.phpactor.json
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+/auth.json
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+/.agents
+/.amp
+/.claude
+/.codex
+/.cursor
+/.factory
+/.grok
+/.junie
+/.kiro
+/.pi
+/.mcp.json
+/AGENTS.md
+/CLAUDE.md
+/boost.json
+/opencode.json
+/opencode.jsonc
