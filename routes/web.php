@@ -2,12 +2,10 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'Home')->name('home');
-Route::inertia('/login', 'Login')->name('login');
-
-Route::prefix('quizz')->name('quizz.')->group(function () {
-    Route::inertia('create', 'quizz/Create')->name('create');
-    Route::inertia('import', 'quizz/Import')->name('import');
-});
-
-Route::inertia('sessions/join', 'sessions/Join')->name('sessions.join');
+Route::redirect('/', '/home');
+Route::livewire('/home', 'pages::home')->name('home');
+Route::livewire('/login', 'pages::login')->name('login');
+Route::livewire('/quiz/create', 'pages::quiz-create')->name('quiz.create');
+Route::livewire('/quiz/create/questions', 'pages::quiz-questions')->name('quiz.create.questions');
+Route::livewire('/quiz/import', 'pages::quiz-import')->name('quiz.import');
+Route::livewire('/quiz/session', 'pages::quiz-session')->name('quiz.session');

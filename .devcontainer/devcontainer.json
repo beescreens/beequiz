@@ -14,8 +14,7 @@
         "bmewburn.vscode-intelephense-client",
         "laravel.vscode-laravel",
         "open-southeners.laravel-pint",
-        "esbenp.prettier-vscode",
-        "Vue.volar"
+        "esbenp.prettier-vscode"
       ]
     }
   },

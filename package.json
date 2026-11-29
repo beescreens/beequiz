@@ -4,28 +4,18 @@
     "type": "module",
     "scripts": {
         "build": "vp build",
-        "build:ssr": "vp build && vp build --ssr",
         "dev": "vp dev",
         "check": "vp check",
-        "check:fix": "vp check --fix",
-        "types:check": "vue-tsc --noEmit"
+        "check:fix": "vp check --fix"
     },
     "dependencies": {
-        "@inertiajs/vite": "^3.0.0",
-        "@inertiajs/vue3": "^3.0.0",
-        "@lucide/vue": "^1.17.0",
         "laravel-vite-plugin": "^3.0.0",
-        "tailwindcss": "^4.1.1",
-        "vue": "^3.5.13"
+        "tailwindcss": "^4.1.1"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.1.11",
-        "@types/node": "^22.13.5",
-        "@vitejs/plugin-vue": "^6.0.0",
-        "typescript": "^5.2.2",
         "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
-        "vite-plus": "1.4.0",
-        "vue-tsc": "^3.3.13"
+        "vite-plus": "1.4.0"
     },
     "optionalDependencies": {
         "@laravel/multiplex": "^0.4.1",

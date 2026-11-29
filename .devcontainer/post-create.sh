@@ -6,8 +6,9 @@ sudo apt-get update
 sudo apt-get install -y --no-install-recommends sqlite3
 sudo rm -rf /var/lib/apt/lists/*
 
-# Installeur officiel Laravel + PATH (sans doublon)
+# Installeur Laravel + PATH (sans doublon)
 composer global require laravel/installer --no-interaction
+composer require livewire/livewire
 COMPOSER_BIN="$(composer global config bin-dir --absolute --quiet)"
 grep -qF "$COMPOSER_BIN" ~/.bashrc || echo "export PATH=\"$COMPOSER_BIN:\$PATH\"" >> ~/.bashrc
 
