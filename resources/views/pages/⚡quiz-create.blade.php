@@ -12,6 +12,7 @@ new class extends Component
     public string $questionOrder = 'defined';
     public string $resultDisplay = 'after_each';
 
+    // Initialize component with recieved parameters
     public function mount()
     {
         if (session()->has('imported_quiz')) {
@@ -26,7 +27,6 @@ new class extends Component
             if(isset($data['settings']['resultDisplay'])) $this->resultDisplay = (string) $data['settings']['resultDisplay'];
             if(isset($data['settings']['teacherControl'])) $this->teacherControl = filter_var($data['settings']['teacherControl'], FILTER_VALIDATE_BOOLEAN);
             
-            // On sauvegarde les questions pour la page suivante (quiz-questions)
             if (!empty($data['questions'])) {
                 session()->put('current_quiz_questions', $data['questions']);
             }
@@ -35,6 +35,18 @@ new class extends Component
 
     public function nextStep(): void
     {
+        session()->put('current_quiz', [
+            'title' => trim($this->title) ?: 'Quiz sans titre',
+            'description' => $this->description,
+            'settings' => [
+                'teacherControl' => $this->teacherControl,
+                'duration' => $this->duration,
+                'attempts' => $this->attempts,
+                'questionOrder' => $this->questionOrder,
+                'resultDisplay' => $this->resultDisplay,
+            ],
+        ]);
+
         $this->redirectRoute('quiz.create.questions');
     }
 };
@@ -43,7 +55,7 @@ new class extends Component
 <div class="min-h-[calc(100vh-4rem)] bg-slate-100">
     <section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         
-        <!-- Message de succès -->
+        <!-- Message de succès d'importation -->
         @if (session()->has('success'))
             <flux:callout color="green" icon="check-circle" class="mb-6">
                 {{ session('success') }}
@@ -81,7 +93,7 @@ new class extends Component
                             <option value="120">2 minutes</option>
                             <option value="300">5 minutes</option>
                         </flux:select>
-                        <flux:input label="Nombre de tentatives*" type="number" min="1" wire:model.live="attempts" />
+                        <flux:input label="Nombre de tentatives*" type="number" min="1" max="10" wire:model.live="attempts" />
                         <flux:select label="Ordre des questions" wire:model.live="questionOrder">
                             <option value="defined">Ordre défini</option>
                             <option value="random">Aléatoire</option>
@@ -115,7 +127,7 @@ new class extends Component
                         $resultLabels = ['after_each' => 'Après chaque question', 'at_end' => 'À la fin du quiz', 'hidden' => 'Ne pas afficher'];
                     @endphp
 
-                    <!-- Résumé complet  -->
+                    <!-- Résumé des options choisies  -->
                     <div class="mt-5 rounded-lg bg-teal-50 p-4">
                         <flux:text class="text-[10px] font-bold uppercase tracking-widest text-teal-700">Résumé de la configuration</flux:text>
                         <dl class="mt-3 divide-y divide-teal-100">
