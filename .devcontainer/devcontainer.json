@@ -1,23 +1,23 @@
 {
-  "name": "BeeQuiz® Development Container",
-  "image": "mcr.microsoft.com/devcontainers/php:8.5-bookworm",
-  "features": {
-    "ghcr.io/devcontainers/features/node:2": { "version": "lts" }
-  },
-  // Fedora/SELinux : permet au conteneur de lire le bind mount
-  "runArgs": ["--security-opt", "label=disable"],
-  // Supprime l'avertissement Xdebug (à retirer pour déboguer)
-  "remoteEnv": { "XDEBUG_MODE": "off" },
-  "customizations": {
-    "vscode": {
-      "extensions": [
-        "bmewburn.vscode-intelephense-client",
-        "laravel.vscode-laravel",
-        "open-southeners.laravel-pint",
-        "esbenp.prettier-vscode"
-      ]
-    }
-  },
-  "forwardPorts": [8000, 5173],
-  "postCreateCommand": "bash .devcontainer/post-create.sh"
+    "name": "BeeQuiz® Development Container",
+    "image": "mcr.microsoft.com/devcontainers/php:8.5-bookworm",
+    "features": {
+        "ghcr.io/devcontainers/features/node:2": { "version": "lts" }
+    },
+    // Fedora/SELinux : permet au conteneur de lire le bind mount
+    "runArgs": ["--security-opt", "label=disable"],
+    // Supprime l'avertissement Xdebug (à retirer pour déboguer)
+    "remoteEnv": { "XDEBUG_MODE": "off" },
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "bmewburn.vscode-intelephense-client",
+                "laravel.vscode-laravel",
+                "open-southeners.laravel-pint",
+                "esbenp.prettier-vscode"
+            ]
+        }
+    },
+    // "forwardPorts": [8000, 5173],
+    "postCreateCommand": "bash .devcontainer/post-create.sh"
 }

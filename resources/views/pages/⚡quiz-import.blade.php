@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\MarkdownParser;
+use Illuminate\Http\Client\ConnectionException;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -12,69 +14,42 @@ new class extends Component
     public string $quizTitle = '';
     public string $quizDescription = '';
     public array $quizSettings = [];
+    public string $githubUrl = '';
 
-    public function updatedFile()
+    public function updatedFile(): void
     {
         $this->validate(['file' => 'required|file|mimes:md,markdown,txt|max:2048']);
-        
-        $content = file_get_contents($this->file->getRealPath());
-        
-        // Extraction des params (standard YAML front-matter)
-        if (preg_match('/^---\s*\n(.*?)\n---\s*\n/s', $content, $matches)) {
-            $yamlLines = explode("\n", trim($matches[1]));
-            foreach ($yamlLines as $line) {
-                if (str_contains($line, ':')) {
-                    [$key, $value] = explode(':', $line, 2);
-                    $this->quizSettings[trim($key)] = trim($value);
-                }
-            }
-            // On retire les métadonnées du contenu pour ne garder que les questions
-            $content = preg_replace('/^---\s*\n.*?\n---\s*\n/s', '', $content);
-        }
-        
-        $this->quizTitle = $this->quizSettings['title'] ?? 'Quiz importé';
-        $this->quizDescription = $this->quizSettings['description'] ?? '';
 
-        // Extraction des questions
-        $this->parsedQuestions = [];
-        $blocks = preg_split('/^## /m', $content);
-        array_shift($blocks); 
-        
-        foreach ($blocks as $block) {
-            $lines = explode("\n", trim($block));
-            $prompt = array_shift($lines);
-            $answers = [];
-            $correctCount = 0;
-            $incorrectCount = 0;
-            
-            foreach ($lines as $line) {
-                if (preg_match('/^- \[(x| )\]\s*(.*)$/i', trim($line), $m)) {
-                    $isCorrect = strtolower($m[1]) === 'x';
-                    $answers[] = ['text' => trim($m[2]), 'correct' => $isCorrect];
-                    if ($isCorrect) $correctCount++; else $incorrectCount++;
-                }
-            }
-            
-            // Détection intelligente du type de question
-            $type = 'Question ouverte';
-            if ($correctCount > 0 || $incorrectCount > 0) {
-                $texts = array_map('strtolower', array_column($answers, 'text'));
-                if ($correctCount === 1 && $incorrectCount === 0) {
-                    $type = 'Réponse courte';
-                } elseif ($correctCount === 1 && $incorrectCount === 1 && in_array('vrai', $texts) && in_array('faux', $texts)) {
-                    $type = 'Vrai ou faux';
-                } else {
-                    $type = 'Choix multiple';
-                }
-            }
-            
-            $this->parsedQuestions[] = [
-                'type' => $type,
-                'prompt' => $prompt,
-                'points' => 1,
-                'answers' => $answers
-            ];
+        $this->loadMarkdown($this->file->get());
+    }
+
+    public function importFromGithub(): void
+    {
+        $this->resetValidation('githubUrl');
+
+        try {
+            $content = app(MarkdownParser::class)->fetchGithubMarkdown($this->githubUrl);
+        } catch (InvalidArgumentException $exception) {
+            $this->addError('githubUrl', $exception->getMessage());
+            return;
+        } catch (ConnectionException) {
+            $this->addError('githubUrl', 'Impossible de joindre GitHub. Réessayez dans quelques instants.');
+            return;
+        } catch (RuntimeException $exception) {
+            $this->addError('githubUrl', $exception->getMessage());
+            return;
         }
+
+        $this->loadMarkdown($content);
+    }
+
+    private function loadMarkdown(string $content): void
+    {
+        $quiz = app(MarkdownParser::class)->parse($content);
+        $this->quizTitle = $quiz['title'];
+        $this->quizDescription = $quiz['description'];
+        $this->quizSettings = $quiz['settings'];
+        $this->parsedQuestions = $quiz['questions'];
     }
 
     public function import()
@@ -115,6 +90,25 @@ new class extends Component
                     <span wire:loading wire:target="file" class="mt-1 text-xs text-teal-600">Chargement en cours...</span>
                     <input type="file" class="sr-only" wire:model="file" accept=".md,.markdown,.txt">
                 </label>
+
+                <form wire:submit="importFromGithub" class="mt-5 border-t border-slate-100 pt-5">
+                    <flux:text class="mb-2 text-xs font-semibold text-slate-500">Ou importer depuis GitHub</flux:text>
+                    <flux:input
+                        type="url"
+                        wire:model="githubUrl"
+                        label="URL du fichier .md"
+                        placeholder="https://github.com/chemin/quiz.md"
+                        required
+                    />
+                    <flux:text class="mt-1 text-xs text-slate-500">Les liens GitHub de fichiers Markdown sont acceptés depuis n’importe quelle branche.</flux:text>
+                    @error('githubUrl')
+                        <p class="mt-2 text-sm font-semibold text-rose-600">{{ $message }}</p>
+                    @enderror
+                    <flux:button type="submit" variant="primary" class="mt-3 w-full">
+                        <span wire:loading.remove wire:target="importFromGithub">Charger le fichier</span>
+                        <span wire:loading wire:target="importFromGithub">Lecture de GitHub...</span>
+                    </flux:button>
+                </form>
 
                 <div class="mt-5">
                     <flux:text class="mb-2 text-xs font-semibold text-slate-500">Structure attendue</flux:text>

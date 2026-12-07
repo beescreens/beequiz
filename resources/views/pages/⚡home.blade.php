@@ -16,8 +16,8 @@ new class extends Component
 };
 ?>
 
+<!-- Home page -->
 <div class="min-h-[calc(100vh-4rem)] bg-slate-100">
-    <!-- Section principale des options -->
     <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
         <flux:text class="text-sm font-black uppercase tracking-[0.18em] text-slate-500">
             Outil pédagogique
@@ -27,10 +27,9 @@ new class extends Component
             Que souhaitez-vous faire ?
         </flux:heading>
 
+        <!-- Boutons principaux -->
         <div class="mt-10 grid grid-cols-3 gap-4 items-stretch max-sm:grid-cols-1 sm:gap-6">
-            
             <button
-                type="button"
                 wire:click="create"
                 class="group flex flex-col items-start justify-start gap-4 border-2 border-slate-300 bg-white p-6 text-left shadow-sm transition-colors duration-300 hover:border-sky-300 hover:bg-sky-100 sm:p-8 md:min-h-72 md:gap-6"
             >
@@ -46,7 +45,6 @@ new class extends Component
             </button>
 
             <button
-                type="button"
                 wire:click="import"
                 class="group flex flex-col items-start justify-start gap-4 border-2 border-slate-300 bg-white p-6 text-left shadow-sm transition-colors duration-300 hover:border-sky-300 hover:bg-sky-100 sm:p-8 md:min-h-72 md:gap-6"
             >
@@ -63,28 +61,32 @@ new class extends Component
                 </div>
             </button>
 
-            <button
-                type="button"
-                x-on:click="$flux.modal('join-session').show()"
-                class="group flex flex-col items-start justify-start gap-4 border-2 border-slate-300 bg-white p-6 text-left shadow-sm transition-colors duration-300 hover:border-sky-300 hover:bg-sky-100 sm:p-8 md:min-h-72 md:gap-6"
-            >
-                <flux:heading size="lg" class="text-lg font-black leading-tight text-emerald-600 sm:text-xl md:text-2xl">
-                    Rejoindre une session
-                </flux:heading>
-                <flux:text class="text-sm font-medium text-slate-600 sm:text-base">
-                    Entrez le code communiqué par l’enseignant.
-                </flux:text>
-                <flux:badge class="mt-auto rounded-lg border-none bg-slate-200 px-4 py-2 text-sm font-black text-slate-900 sm:text-base">
-                    J’ai un code
-                </flux:badge>
-            </button>
+            <flux:modal.trigger name="join-session">
+                <button
+                    class="group flex flex-col items-start justify-start gap-4 border-2 border-slate-300 bg-white p-6 text-left shadow-sm transition-colors duration-300 hover:border-sky-300 hover:bg-sky-100 sm:p-8 md:min-h-72 md:gap-6"
+                >
+                    <flux:heading size="lg" class="text-lg font-black leading-tight text-emerald-600 sm:text-xl md:text-2xl">
+                        Rejoindre une session
+                    </flux:heading>
+                    <flux:text class="text-sm font-medium text-slate-600 sm:text-base">
+                        Entrez le code communiqué par l’enseignant.
+                    </flux:text>
+                    <flux:badge class="mt-auto rounded-lg border-none bg-slate-200 px-4 py-2 text-sm font-black text-slate-900 sm:text-base">
+                        J’ai un code
+                    </flux:badge>
+                </button>
+            </flux:modal.trigger>
 
         </div>
     </section>
 
-    <!-- Rejoindre une session -->
+    <!-- Session code -->
     <flux:modal name="join-session" class="md:w-96">
-        <form class="space-y-6" @submit.prevent="window.location.href = '{{ route('quiz.session') }}?code=' + encodeURIComponent($event.target.sessionCode.value)">
+        <form
+            method="GET"
+            action="{{ route('quiz.session') }}"
+            x-on:submit.prevent="window.location.href = '{{ route('quiz.session') }}' + '?code=' + encodeURIComponent($el.sessionCode.value)"
+        >
             <div>
                 <flux:heading size="lg">Rejoindre une session</flux:heading>
                 <flux:text class="mt-2">Entrez le code à six caractères communiqué par votre enseignant·e.</flux:text>
