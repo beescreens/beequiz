@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "beescreens/beequiz",
     "type": "project",
-    "description": "Minimal BeeQuiz frontend built with Laravel and Livewire.",
+    "description": "Interactive quiz application built with Laravel, Livewire, and Reverb.",
     "keywords": [
         "laravel",
         "framework",
@@ -13,12 +13,16 @@
     "require": {
         "php": "^8.3",
         "laravel/framework": "^13.17",
+        "laravel/reverb": "^1.14",
         "livewire/flux": "^2.22",
-        "livewire/livewire": "^4.4"
+        "livewire/livewire": "^4.4",
+        "spatie/yaml-front-matter": "^2.1"
     },
     "require-dev": {
         "laravel/pail": "^1.2.5",
-        "laravel/pao": "^1.0.6"
+        "laravel/pao": "^1.0.6",
+        "mockery/mockery": "^1.6",
+        "phpunit/phpunit": "^13.5"
     },
     "autoload": {
         "psr-4": {
@@ -27,11 +31,18 @@
             "Database\\Seeders\\": "database/seeders/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
     "scripts": {
         "setup": [
             "composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php artisan key:generate",
+            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
+            "@php artisan migrate --force",
             "npm install",
             "npm run build"
         ],
@@ -39,6 +50,7 @@
             "Composer\\Config::disableProcessTimeout",
             "@php artisan dev"
         ],
+        "test": "@php vendor/bin/phpunit",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

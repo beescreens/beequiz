@@ -5,17 +5,20 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css'],
+            input: ['resources/css/app.css', 'resources/js/app.js'],
             refresh: true,
         }),
         tailwindcss(),
     ]),
     server: {
-        host: true, // écoute sur 0.0.0.0
+        host: true,
         port: 5173,
         strictPort: true,
         origin: 'http://localhost:5173',
         hmr: { host: 'localhost' },
+        watch: {
+            ignored: ['**/storage/framework/views/**'],
+        },
     },
     lint: {
         ignorePatterns: [
@@ -39,6 +42,7 @@ export default defineConfig({
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
             '.github/**',
+            '.devcontainer/devcontainer-lock.json',
             'composer.json',
             'resources/views/mail/*',
         ],
