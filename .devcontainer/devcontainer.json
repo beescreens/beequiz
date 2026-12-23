@@ -1,13 +1,15 @@
 {
     "name": "BeeQuiz® Development Container",
-    "image": "mcr.microsoft.com/devcontainers/php:8.5-bookworm",
+    "image": "mcr.microsoft.com/devcontainers/php:8.5-trixie",
     "features": {
         "ghcr.io/devcontainers/features/node:2": { "version": "lts" }
     },
     // Fedora/SELinux : permet au conteneur de lire le bind mount
     "runArgs": ["--security-opt", "label=disable"],
-    // Supprime l'avertissement Xdebug (à retirer pour déboguer)
-    "remoteEnv": { "XDEBUG_MODE": "off" },
+    // Désactive Xdebug par défaut (utiliser XDEBUG_MODE=debug à la demande)
+    "remoteEnv": {
+        "XDEBUG_MODE": "off"
+    },
     "customizations": {
         "vscode": {
             "extensions": [
@@ -18,6 +20,23 @@
             ]
         }
     },
-    // "forwardPorts": [8000, 5173],
+    "forwardPorts": [8000, 5173, 8080],
+    "portsAttributes": {
+        "8000": {
+            "label": "Laravel (BeeQuiz)",
+            "onAutoForward": "notify"
+        },
+        "5173": {
+            "label": "Vite HMR (assets)",
+            "onAutoForward": "silent"
+        },
+        "8080": {
+            "label": "Laravel Reverb (WebSocket)",
+            "onAutoForward": "silent"
+        }
+    },
+    "otherPortsAttributes": {
+        "onAutoForward": "ignore"
+    },
     "postCreateCommand": "bash .devcontainer/post-create.sh"
 }

@@ -2,82 +2,100 @@
 
 namespace App\Services;
 
+use App\Enums\QuestionType;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use RuntimeException;
+use Spatie\YamlFrontMatter\YamlFrontMatter;
+use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Yaml;
 
 class MarkdownParser
 {
-    private const MAX_CONTENT_BYTES = 2097152;
+    private const MAX_CONTENT_BYTES = 2_097_152;
 
     /**
      * @return array{
      *     title: string,
      *     description: string,
-     *     settings: array<string, string>,
-     *     questions: array<int, array{type: string, prompt: string, points: int, answers: array}>
+     *     settings: array<string, mixed>,
+     *     questions: array<int, array{type: string, prompt: string, points: int, answers: array<int, array{text: string, correct: bool}>}>
      * }
      */
     public function parse(string $content): array
     {
-        $settings = [];
+        $normalized = preg_replace('/^\xEF\xBB\xBF/', '', $content) ?? $content;
+        $normalized = str_replace(["\r\n", "\r"], "\n", $normalized);
 
-        if (preg_match('/^---\s*\n(.*?)\n---\s*\n/s', $content, $matches)) {
-            foreach (explode("\n", trim($matches[1])) as $line) {
-                if (str_contains($line, ':')) {
-                    [$key, $value] = explode(':', $line, 2);
-                    $settings[trim($key)] = trim($value);
-                }
-            }
-
-            $content = preg_replace('/^---\s*\n.*?\n---\s*\n/s', '', $content) ?? $content;
+        try {
+            $document = YamlFrontMatter::markdownCompatibleParse($normalized);
+        } catch (ParseException) {
+            throw new InvalidArgumentException('L’en-tête YAML du fichier Markdown est invalide.');
         }
 
+        $matter = is_array($document->matter()) ? $document->matter() : [];
+        $title = trim((string) ($matter['title'] ?? '')) ?: 'Quiz importé';
+        $description = trim((string) ($matter['description'] ?? ''));
+
+        $settings = $matter;
+        unset($settings['title'], $settings['description']);
+
         $questions = [];
-        $blocks = preg_split('/^## /m', $content) ?: [];
+        $blocks = preg_split('/^## /m', $document->body()) ?: [];
         array_shift($blocks);
 
         foreach ($blocks as $block) {
             $lines = explode("\n", trim($block));
-            $prompt = (string) array_shift($lines);
+            $prompt = trim((string) array_shift($lines));
+
+            if ($prompt === '') {
+                continue;
+            }
+
             $answers = [];
             $correctCount = 0;
             $incorrectCount = 0;
 
             foreach ($lines as $line) {
-                if (preg_match('/^- \[(x| )\]\s*(.*)$/i', trim($line), $matches)) {
-                    $isCorrect = strtolower($matches[1]) === 'x';
-                    $answers[] = ['text' => trim($matches[2]), 'correct' => $isCorrect];
-
-                    if ($isCorrect) {
-                        $correctCount++;
-                    } else {
-                        $incorrectCount++;
-                    }
+                if (! preg_match('/^- \[(x| )\]\s*(.*)$/i', trim($line), $matches)) {
+                    continue;
                 }
+
+                $text = trim($matches[2]);
+
+                if ($text === '') {
+                    continue;
+                }
+
+                $isCorrect = strtolower($matches[1]) === 'x';
+                $answers[] = ['text' => $text, 'correct' => $isCorrect];
+                $isCorrect ? $correctCount++ : $incorrectCount++;
             }
 
-            $type = 'Question ouverte';
+            $type = QuestionType::OpenEnded;
 
             if ($correctCount > 0 || $incorrectCount > 0) {
-                $texts = array_map('strtolower', array_column($answers, 'text'));
+                $texts = array_map(
+                    static fn (array $answer): string => mb_strtolower($answer['text']),
+                    $answers,
+                );
 
                 if ($correctCount === 1 && $incorrectCount === 0) {
-                    $type = 'Réponse courte';
+                    $type = QuestionType::ShortAnswer;
                 } elseif (
                     $correctCount === 1
                     && $incorrectCount === 1
                     && in_array('vrai', $texts, true)
                     && in_array('faux', $texts, true)
                 ) {
-                    $type = 'Vrai ou faux';
+                    $type = QuestionType::TrueFalse;
                 } else {
-                    $type = 'Choix multiple';
+                    $type = QuestionType::MultipleChoice;
                 }
             }
 
             $questions[] = [
-                'type' => $type,
+                'type' => $type->value,
                 'prompt' => $prompt,
                 'points' => 1,
                 'answers' => $answers,
@@ -85,41 +103,77 @@ class MarkdownParser
         }
 
         return [
-            'title' => $settings['title'] ?? 'Quiz importé',
-            'description' => $settings['description'] ?? '',
+            'title' => $title,
+            'description' => $description,
             'settings' => $settings,
             'questions' => $questions,
         ];
     }
 
-    public function fetchGithubMarkdown(string $url): string
+    public function generate(array $quizData): string
     {
-        $source = $this->sourceUrl($url);
+        $frontMatter = [];
 
-        if ($source['host'] === 'raw.githubusercontent.com') {
-            return $this->download($source['url']);
+        $title = trim((string) ($quizData['title'] ?? ''));
+        $description = trim((string) ($quizData['description'] ?? ''));
+
+        if ($title !== '') {
+            $frontMatter['title'] = $title;
         }
 
-        $page = Http::accept('text/html')
-            ->withoutRedirecting()
-            ->connectTimeout(5)
-            ->timeout(15)
-            ->withOptions(['stream' => true])
-            ->get($source['url']);
-
-        $rawUrl = $page->header('X-Raw-Download');
-
-        if (! is_string($rawUrl) || $rawUrl === '') {
-            throw new RuntimeException('GitHub ne fournit pas le contenu brut de ce fichier.');
+        if ($description !== '') {
+            $frontMatter['description'] = $description;
         }
 
-        return $this->download($this->validateRawUrl($rawUrl));
+        $settings = is_array($quizData['settings'] ?? null) ? $quizData['settings'] : [];
+        unset($settings['title'], $settings['description'], $settings['questions']);
+
+        foreach ($settings as $key => $value) {
+            $frontMatter[$key] = $value;
+        }
+
+        $blocks = [];
+
+        foreach ($quizData['questions'] ?? [] as $question) {
+            $prompt = trim((string) ($question['prompt'] ?? ''));
+
+            if ($prompt === '') {
+                continue;
+            }
+
+            $lines = ['## '.$prompt];
+
+            foreach ($question['answers'] ?? [] as $answer) {
+                $text = trim((string) ($answer['text'] ?? ''));
+
+                if ($text === '') {
+                    continue;
+                }
+
+                $check = ($answer['correct'] ?? false) ? 'x' : ' ';
+                $lines[] = "- [{$check}] {$text}";
+            }
+
+            $blocks[] = implode("\n", $lines);
+        }
+
+        $body = implode("\n\n", $blocks);
+
+        if ($frontMatter === []) {
+            return $body !== '' ? $body."\n" : '';
+        }
+
+        $yaml = trim(Yaml::dump($frontMatter, 2, 2));
+
+        return "---\n{$yaml}\n---\n\n".$body.($body !== '' ? "\n" : '');
     }
 
-    /**
-     * @return array{host: string, url: string}
-     */
-    private function sourceUrl(string $url): array
+    public function fetchGithubMarkdown(string $url): string
+    {
+        return $this->download($this->resolveGithubRawUrl($url));
+    }
+
+    private function resolveGithubRawUrl(string $url): string
     {
         $url = trim($url);
 
@@ -140,111 +194,61 @@ class MarkdownParser
         }
 
         $host = strtolower($parts['host'] ?? '');
-        $segments = $this->pathSegments($parts['path'] ?? '');
 
-        if ($host === 'raw.githubusercontent.com') {
-            if (count($segments) < 4) {
-                throw new InvalidArgumentException('Le chemin du fichier GitHub est invalide.');
-            }
-
-            $this->validateMarkdownPath($segments);
-
-            return [
-                'host' => $host,
-                'url' => $this->buildUrl($host, $segments),
-            ];
-        }
-
-        if (
-            $host !== 'github.com'
-            || count($segments) < 5
-            || ! in_array($segments[2], ['blob', 'raw'], true)
-        ) {
+        if (! in_array($host, ['github.com', 'raw.githubusercontent.com'], true)) {
             throw new InvalidArgumentException('Utilisez un lien GitHub de fichier /owner/repo/blob/…/fichier.md.');
         }
 
-        $this->validateMarkdownPath($segments);
+        $segments = $this->pathSegments($parts['path'] ?? '');
 
-        return [
-            'host' => $host,
-            'url' => $this->buildUrl($host, $segments).'?raw=1',
-        ];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function pathSegments(string $path): array
-    {
-        $decodedPath = rawurldecode(trim($path, '/'));
-        $segments = explode('/', $decodedPath);
-
-        foreach ($segments as $segment) {
-            if (
-                $segment === ''
-                || in_array($segment, ['.', '..'], true)
-                || str_contains($segment, '\\')
-                || preg_match('/[\x00-\x1F\x7F]/', $segment)
-            ) {
-                throw new InvalidArgumentException('Le chemin du fichier GitHub est invalide.');
+        if ($host === 'github.com') {
+            if (count($segments) < 5 || ! in_array($segments[2], ['blob', 'raw'], true)) {
+                throw new InvalidArgumentException('Utilisez un lien GitHub de fichier /owner/repo/blob/…/fichier.md.');
             }
+
+            array_splice($segments, 2, 1);
+        } elseif (count($segments) < 4) {
+            throw new InvalidArgumentException('Le chemin du fichier GitHub est invalide.');
         }
 
-        return $segments;
-    }
-
-    /**
-     * @param  list<string>  $segments
-     */
-    private function validateMarkdownPath(array $segments): void
-    {
         foreach (array_slice($segments, 0, 2) as $segment) {
             if (! preg_match('/\A[A-Za-z0-9_.-]+\z/', $segment)) {
                 throw new InvalidArgumentException('Le dépôt GitHub indiqué est invalide.');
             }
         }
 
-        $extension = strtolower(pathinfo(end($segments), PATHINFO_EXTENSION));
+        $extension = strtolower(pathinfo((string) end($segments), PATHINFO_EXTENSION));
 
         if (! in_array($extension, ['md', 'markdown'], true)) {
             throw new InvalidArgumentException('L’URL doit désigner un fichier .md ou .markdown.');
         }
+
+        return 'https://raw.githubusercontent.com/'.implode('/', array_map('rawurlencode', $segments));
     }
 
-    /**
-     * @param  list<string>  $segments
-     */
-    private function buildUrl(string $host, array $segments): string
+    /** @return list<string> */
+    private function pathSegments(string $path): array
     {
-        return 'https://'.$host.'/'.implode('/', array_map('rawurlencode', $segments));
-    }
+        $rawSegments = explode('/', trim($path, '/'));
+        $segments = [];
 
-    private function validateRawUrl(string $url): string
-    {
-        $parts = parse_url($url);
+        foreach ($rawSegments as $rawSegment) {
+            $segment = rawurldecode($rawSegment);
 
-        if (
-            ! is_array($parts)
-            || strtolower($parts['scheme'] ?? '') !== 'https'
-            || strtolower($parts['host'] ?? '') !== 'raw.githubusercontent.com'
-            || isset($parts['user'])
-            || isset($parts['pass'])
-            || isset($parts['port'])
-            || isset($parts['query'])
-            || isset($parts['fragment'])
-        ) {
-            throw new RuntimeException('GitHub a renvoyé une adresse de fichier invalide.');
+            if (
+                $segment === ''
+                || in_array($segment, ['.', '..'], true)
+                || str_contains($segment, '/')
+                || str_contains($segment, '\\')
+                || preg_match('/[\x00-\x1F\x7F]/', $segment)
+            ) {
+                throw new InvalidArgumentException('Le chemin du fichier GitHub est invalide.');
+            }
+
+            $segments[] = $segment;
         }
 
-        $segments = $this->pathSegments($parts['path'] ?? '');
-
-        if (count($segments) < 4) {
-            throw new RuntimeException('GitHub a renvoyé une adresse de fichier invalide.');
-        }
-
-        $this->validateMarkdownPath($segments);
-
-        return $this->buildUrl('raw.githubusercontent.com', $segments);
+        return $segments;
     }
 
     private function download(string $url): string
@@ -269,21 +273,24 @@ class MarkdownParser
         $body = $response->toPsrResponse()->getBody();
         $content = '';
 
-        while (! $body->eof()) {
-            $chunk = $body->read(8192);
+        try {
+            while (! $body->eof()) {
+                $chunk = $body->read(8192);
 
-            if ($chunk === '') {
-                break;
+                if ($chunk === '') {
+                    break;
+                }
+
+                $content .= $chunk;
+
+                if (strlen($content) > self::MAX_CONTENT_BYTES) {
+                    throw new RuntimeException('Le fichier Markdown dépasse la taille maximale de 2 Mo.');
+                }
             }
-
-            $content .= $chunk;
-
-            if (strlen($content) > self::MAX_CONTENT_BYTES) {
-                throw new RuntimeException('Le fichier Markdown dépasse la taille maximale de 2 Mo.');
-            }
+        } finally {
+            $body->close();
         }
 
         return $content;
     }
-
 }

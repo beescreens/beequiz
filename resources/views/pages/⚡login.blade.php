@@ -1,13 +1,20 @@
 <?php
 
+use Illuminate\View\View;
 use Livewire\Component;
 
-new class extends Component {};
+new class extends Component
+{
+    public function render(): View
+    {
+        return $this->view()->title('Se connecter');
+    }
+};
 ?>
 
-<div class="mx-auto mt-12 max-w-md px-6">
+<section class="mx-auto w-full max-w-md px-6 py-12">
     <flux:heading size="xl">Se connecter</flux:heading>
-    <flux:text class="mt-2">Accédez à votre espace BeeQuizz.</flux:text>
+    <flux:text class="mt-2">Accédez à votre espace {{ config('app.name') }}.</flux:text>
 
     <form class="mt-8 space-y-5">
         <flux:input label="Adresse e-mail" type="email" autocomplete="username" />
@@ -15,4 +22,4 @@ new class extends Component {};
         <flux:button type="button" variant="primary" class="w-full">Se connecter</flux:button>
         <flux:text size="sm">La connexion sera ajoutée plus tard.</flux:text>
     </form>
-</div>
+</section>
